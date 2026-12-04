@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#A34D47">
+<title>Meraki · Escáner</title>
+<style>
+  :root{--p:#D78176;--s:#A34D47;--a:#F3D5CC;--f:#F7EDE2;--t:#3B2420;--ok:#2E7D4F;--err:#B3261E}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--f);color:var(--t);font-size:17px}
+  header{background:var(--s);color:#fff;padding:12px 16px;font-weight:700;font-size:18px}
+  main{padding:14px;max-width:560px;margin:0 auto}
+  h2{margin:6px 0 10px;font-size:19px}
+  label{display:block;font-weight:600;margin:14px 0 6px}
+  input[type=text],input[type=password],input[type=tel]{width:100%;padding:14px;font-size:18px;border:2px solid var(--a);border-radius:12px;background:#fff;color:var(--t)}
+  input:focus{outline:none;border-color:var(--p)}
+  .fila{display:flex;gap:10px}
+  .fila>*{flex:1}
+  button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:15px 12px;background:var(--p);color:#fff;cursor:pointer;width:100%}
+  button.sec{background:#fff;color:var(--s);border:2px solid var(--p)}
+  button.peligro{background:#fff;color:var(--err);border:2px solid var(--err)}
+  button.tipo{background:#fff;color:var(--t);border:2px solid var(--a)}
+  button.tipo.sel{background:var(--s);color:#fff;border-color:var(--s)}
+  button:disabled{opacity:.5}
+  .msg{margin:12px 0;padding:12px;border-radius:10px;font-weight:600}
+  .msg.err{background:#FBE4E2;color:var(--err)}
+  .msg.ok{background:#DDF1E4;color:var(--ok)}
+  .msg.aviso{background:#FFF1CC;color:#7A5B00}
+  .oculto{display:none!important}
+  #visor{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3}
+  #visor video{width:100%;height:100%;object-fit:cover}
+  #visor .mira{position:absolute;inset:18% 18%;border:3px solid rgba(255,255,255,.85);border-radius:16px;pointer-events:none}
+  #resumenTanda{background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:600}
+  #ultimo{margin:10px 0;padding:12px;border-radius:12px;background:#fff;border:2px solid var(--a);min-height:72px}
+  #ultimo.ok{border-color:var(--ok)}
+  #ultimo.err{border-color:var(--err);background:#FBE4E2}
+  #ultimo .n{font-size:19px;font-weight:700}
+  ul{list-style:none;padding:0;margin:10px 0}
+  li{background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:6px;display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:16px}
+  li button{width:auto;padding:6px 12px;font-size:15px}
+  .botones{display:grid;gap:10px;margin-top:12px}
+  small{color:#7a5a55}
+</style>
+</head>
+<body>
+<header>Meraki · Salida de ropa</header>
+<main>
+
+  <!-- PANTALLA 1: datos de la tanda -->
+  <section id="pantallaInicio">
+    <h2>Nueva tanda</h2>
+    <div id="msgInicio" class="msg err oculto"></div>
+    <button id="btnContinuar" class="sec oculto" type="button">Continuar la tanda anterior</button>
+
+    <div id="bloquePin">
+      <label for="pin">PIN</label>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN de Meraki">
+    </div>
+
+    <label>¿Qué es?</label>
+    <div class="fila">
+      <button class="tipo sel" type="button" data-tipo="Venta">Venta</button>
+      <button class="tipo" type="button" data-tipo="Para mostrar">Para mostrar</button>
+    </div>
+
+    <label for="llevo">¿Quién se la lleva?</label>
+    <input id="llevo" type="text" list="listaNombres" autocomplete="off" placeholder="Nombre">
+    <datalist id="listaNombres"></datalist>
+
+    <label for="lugar">¿A dónde va? <small>(opcional)</small></label>
+    <input id="lugar" type="text" list="listaLugares" autocomplete="off" placeholder="Ej: feria, casa de Ana">
+    <datalist id="listaLugares"></datalist>
+
+    <div class="botones"><button id="btnEmpezar" type="button">Empezar a escanear</button></div>
+  </section>
+
+  <!-- PANTALLA 2: escaneo -->
+  <section id="pantallaScan" class="oculto">
+    <div id="resumenTanda"></div>
+    <div id="avisoCamara" class="msg aviso oculto"></div>
+    <div id="visor"><video id="video" playsinline muted></video><div class="mira"></div></div>
+    <div id="ultimo">Apuntá la cámara al QR de la etiqueta.</div>
+
+    <div class="fila">
+      <button id="btnDeshacer" class="sec" type="button">Deshacer última</button>
+      <button id="btnManual" class="sec" type="button">Escribir código</button>
+    </div>
+    <div id="bloqueManual" class="oculto" style="margin-top:10px">
+      <div class="fila">
+        <input id="codigoManual" type="text" autocapitalize="none" autocomplete="off" placeholder="código de la etiqueta">
+        <button id="btnEnviarManual" type="button" style="flex:0 0 100px">Agregar</button>
+      </div>
+    </div>
+
+    <h2 style="margin-top:16px">Esta tanda</h2>
+    <ul id="lista"></ul>
+    <div class="botones"><button id="btnTerminar" type="button">Terminar tanda</button></div>
+  </section>
+
+  <!-- PANTALLA 3: final -->
+  <section id="pantallaFin" class="oculto">
+    <h2>Tanda terminada</h2>
+    <div id="textoFin" class="msg ok"></div>
+    <div class="botones">
+      <button id="btnCopiar" class="sec" type="button">Copiar resumen</button>
+      <button id="btnNueva" type="button">Nueva tanda</button>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ====== CONFIGURACIÓN ====== */
+// Pegá acá la URL de la aplicación web de Apps Script (termina en /exec).
+const API_URL = 'https://script.google.com/macros/s/AKfycbw8Evr-u-7EdiJYU5HUpofwz1z_jd9bY2dxZLwm_Ywt25tOZGOW4gkZ_Sov_HXhPDvLtQ/exec';
+/* =========================== */
+
+const $ = (id) => document.getElementById(id);
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (_) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (_) {} }
+};
+
+let tanda = null;          // {lote,tipo,llevo,lugar,items:[{id,prenda,talle,color,precio,codigo}]}
+let pin = LS.get('mk_pin', '');
+let stream = null, detector = null, ocupado = false, pausadoHasta = 0;
+let ultimoCodigo = '', ultimoTs = 0, audioCtx = null, wakeLock = null, tipoSel = 'Venta';
+
+const pesos = (n) => '$ ' + Number(n || 0).toLocaleString('es-AR');
+const mostrar = (id) => { ['pantallaInicio', 'pantallaScan', 'pantallaFin'].forEach(p => $(p).classList.toggle('oculto', p !== id)); window.scrollTo(0, 0); };
+
+/* ---------- sonido / vibración ---------- */
+function beep(ok) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = ok ? 880 : 220; g.gain.value = 0.15;
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + (ok ? 0.09 : 0.3));
+  } catch (_) {}
+  try { navigator.vibrate && navigator.vibrate(ok ? 60 : [120, 60, 120]); } catch (_) {}
+}
+
+/* ---------- comunicación con Apps Script ---------- */
+async function llamar(datos) {
+  if (!API_URL || API_URL.indexOf('PEGAR_AQUI') === 0) throw new Error('Falta configurar la URL del script en esta página.');
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ pin }, datos)), signal: ctl.signal, redirect: 'follow' });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Error desconocido');
+    return j;
+  } catch (e) {
+    if (e.name === 'AbortError' || e instanceof TypeError) throw new Error('Sin conexión o el servidor no responde. NO se guardó.');
+    throw e;
+  } finally { clearTimeout(t); }
+}
+
+/* ---------- pantalla de inicio ---------- */
+function cargarListas() {
+  const nom = LS.get('mk_nombres', []), lug = LS.get('mk_lugares', []);
+  $('listaNombres').replaceChildren(...nom.map(n => Object.assign(document.createElement('option'), { value: n })));
+  $('listaLugares').replaceChildren(...lug.map(n => Object.assign(document.createElement('option'), { value: n })));
+}
+function recordar(clave, valor) {
+  if (!valor) return;
+  const l = LS.get(clave, []).filter(x => x.toLowerCase() !== valor.toLowerCase());
+  l.unshift(valor); LS.set(clave, l.slice(0, 12));
+}
+function errInicio(t) { const e = $('msgInicio'); e.textContent = t; e.classList.toggle('oculto', !t); }
+
+document.querySelectorAll('button.tipo').forEach(b => b.addEventListener('click', () => {
+  tipoSel = b.dataset.tipo;
+  document.querySelectorAll('button.tipo').forEach(x => x.classList.toggle('sel', x === b));
+}));
+
+$('btnEmpezar').addEventListener('click', async () => {
+  errInicio('');
+  const llevo = $('llevo').value.trim(), lugar = $('lugar').value.trim();
+  if (!pin) pin = $('pin').value.trim();
+  if (!pin) return errInicio('Poné el PIN.');
+  if (!llevo) return errInicio('Falta quién se la lleva.');
+  $('btnEmpezar').disabled = true; $('btnEmpezar').textContent = 'Verificando…';
+  try {
+    await llamar({ accion: 'validar' });
+    LS.set('mk_pin', pin);
+    recordar('mk_nombres', llevo); recordar('mk_lugares', lugar);
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    const lote = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}-${Math.random().toString(36).slice(2, 5)}`;
+    tanda = { lote, tipo: tipoSel, llevo, lugar, items: [] };
+    guardarTanda(); abrirEscaneo();
+  } catch (e) {
+    if (/PIN/.test(e.message)) { pin = ''; LS.del('mk_pin'); $('bloquePin').classList.remove('oculto'); }
+    errInicio(e.message);
+  } finally { $('btnEmpezar').disabled = false; $('btnEmpezar').textContent = 'Empezar a escanear'; }
+});
+
+function guardarTanda() { tanda ? LS.set('mk_tanda', tanda) : LS.del('mk_tanda'); }
+
+$('btnContinuar').addEventListener('click', () => { tanda = LS.get('mk_tanda', null); if (tanda) abrirEscaneo(); });
+
+/* ---------- escaneo ---------- */
+async function abrirEscaneo() {
+  mostrar('pantallaScan'); pintar();
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (_) {}
+  const aviso = $('avisoCamara');
+  const soporta = 'BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats()).includes('qr_code');
+  if (!soporta) {
+    aviso.textContent = 'Este navegador no lee QR con la cámara. Abrí la página en Chrome, o usá "Escribir código".';
+    aviso.classList.remove('oculto'); $('visor').classList.add('oculto'); return;
+  }
+  detector = new BarcodeDetector({ formats: ['qr_code'] });
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    $('video').srcObject = stream; await $('video').play();
+    aviso.classList.add('oculto'); ciclo();
+  } catch (e) {
+    aviso.textContent = 'No pude abrir la cámara. Tocá el candado de la barra de direcciones, permití la cámara y recargá. Mientras tanto podés usar "Escribir código".';
+    aviso.classList.remove('oculto'); $('visor').classList.add('oculto');
+  }
+}
+function pararCamara() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; try { wakeLock && wakeLock.release(); } catch (_) {}
+}
+async function ciclo() {
+  if (!stream) return;
+  if (!ocupado && Date.now() > pausadoHasta && $('video').readyState >= 2) {
+    try {
+      const r = await detector.detect($('video'));
+      if (r.length) await procesar(r[0].rawValue);
+    } catch (_) {}
+  }
+  setTimeout(ciclo, 180);
+}
+
+async function procesar(texto) {
+  const codigo = String(texto || '').trim().toLowerCase();
+  if (codigo === ultimoCodigo && Date.now() - ultimoTs < 2500) return;   // mismo QR, todavía enfocado
+  ultimoCodigo = codigo; ultimoTs = Date.now();
+  if (!/^[a-z0-9-]{3,80}$/.test(codigo)) { mostrarUltimo('err', 'Ese QR no es de Meraki'); beep(false); pausadoHasta = Date.now() + 1500; return; }
+  ocupado = true; mostrarUltimo('', 'Guardando…');
+  try {
+    const j = await llamar({ accion: 'agregar', codigo, tipo: tanda.tipo, llevo: tanda.llevo, lugar: tanda.lugar, lote: tanda.lote });
+    tanda.items.push(Object.assign({ id: j.id, codigo }, j.item));
+    guardarTanda(); pintar(); beep(true);
+    const i = j.item; mostrarUltimo('ok', '✔ ' + i.prenda, [i.talle && 'Talle ' + i.talle, i.color, i.precio !== '' && pesos(i.precio)].filter(Boolean).join(' · '));
+  } catch (e) {
+    beep(false); mostrarUltimo('err', '✖ No se guardó', e.message);
+  } finally { ocupado = false; pausadoHasta = Date.now() + 1200; ultimoTs = Date.now(); }
+}
+
+function mostrarUltimo(clase, titulo, detalle) {
+  const u = $('ultimo'); u.className = clase; u.replaceChildren();
+  const n = document.createElement('div'); n.className = 'n'; n.textContent = titulo; u.append(n);
+  if (detalle) { const d = document.createElement('div'); d.textContent = detalle; u.append(d); }
+}
+
+function pintar() {
+  const it = tanda.items, total = it.reduce((a, x) => a + Number(x.precio || 0), 0);
+  $('resumenTanda').textContent = `${tanda.tipo} · ${tanda.llevo}${tanda.lugar ? ' · ' + tanda.lugar : ''} — ${it.length} prendas · ${pesos(total)}`;
+  const ul = $('lista'); ul.replaceChildren();
+  [...it].reverse().forEach(x => {
+    const li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('button');
+    s.textContent = `${x.prenda}${x.talle ? ' · ' + x.talle : ''}${x.color ? ' · ' + x.color : ''}${x.precio !== '' ? ' · ' + pesos(x.precio) : ''}`;
+    b.textContent = 'Quitar'; b.className = 'peligro'; b.type = 'button'; b.addEventListener('click', () => quitar(x.id));
+    li.append(s, b); ul.append(li);
+  });
+}
+
+async function quitar(id) {
+  if (ocupado) return; ocupado = true;
+  try {
+    await llamar({ accion: 'deshacer', id, lote: tanda.lote });
+    tanda.items = tanda.items.filter(x => x.id !== id); guardarTanda(); pintar(); mostrarUltimo('ok', 'Quitada de la lista');
+  } catch (e) { mostrarUltimo('err', '✖ No se pudo quitar', e.message); }
+  finally { ocupado = false; }
+}
+$('btnDeshacer').addEventListener('click', () => { const l = tanda.items[tanda.items.length - 1]; l ? quitar(l.id) : mostrarUltimo('', 'No hay nada para deshacer.'); });
+
+$('btnManual').addEventListener('click', () => { $('bloqueManual').classList.toggle('oculto'); $('codigoManual').focus(); });
+$('btnEnviarManual').addEventListener('click', async () => {
+  const v = $('codigoManual').value; if (!v.trim()) return;
+  ultimoCodigo = ''; await procesar(v); $('codigoManual').value = '';
+});
+
+$('btnTerminar').addEventListener('click', () => {
+  if (!tanda.items.length && !confirm('No escaneaste nada. ¿Terminar igual?')) return;
+  pararCamara();
+  const it = tanda.items, total = it.reduce((a, x) => a + Number(x.precio || 0), 0);
+  const lineas = it.map(x => `• ${x.prenda}${x.talle ? ' ' + x.talle : ''}${x.color ? ' ' + x.color : ''}${x.precio !== '' ? ' — ' + pesos(x.precio) : ''}`);
+  const txt = `${tanda.tipo} · ${tanda.llevo}${tanda.lugar ? ' · ' + tanda.lugar : ''}\n${it.length} prendas · ${pesos(total)}\n${lineas.join('\n')}`;
+  $('textoFin').textContent = `${it.length} prendas · ${pesos(total)}. Ya están en la pestaña Salidas del Sheet (tanda ${tanda.lote}).`;
+  $('btnCopiar').onclick = async () => { try { await navigator.clipboard.writeText(txt); $('btnCopiar').textContent = 'Copiado ✔'; } catch (_) { alert(txt); } };
+  tanda = null; guardarTanda(); mostrar('pantallaFin');
+});
+$('btnNueva').addEventListener('click', () => { $('btnCopiar').textContent = 'Copiar resumen'; iniciar(); });
+
+/* ---------- arranque ---------- */
+function iniciar() {
+  cargarListas(); errInicio('');
+  $('bloquePin').classList.toggle('oculto', !!pin);
+  $('btnContinuar').classList.toggle('oculto', !LS.get('mk_tanda', null));
+  mostrar('pantallaInicio');
+}
+iniciar();
+</script>
+</body>
+</html>
