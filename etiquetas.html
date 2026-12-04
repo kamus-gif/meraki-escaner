@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#A34D47">
+<title>Meraki · Etiquetas</title>
+<style>
+  :root{--p:#D78176;--s:#A34D47;--a:#F3D5CC;--f:#F7EDE2;--t:#3B2420;--ok:#2E7D4F;--err:#B3261E}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--f);color:var(--t);font-size:17px}
+  header{background:var(--s);color:#fff;padding:12px 16px;font-weight:700;font-size:18px}
+  main{padding:14px 14px 110px;max-width:640px;margin:0 auto}
+  label{display:block;font-weight:600;margin:12px 0 6px}
+  input[type=text],input[type=password],select{width:100%;padding:13px;font-size:17px;border:2px solid var(--a);border-radius:12px;background:#fff;color:var(--t)}
+  button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px 12px;background:var(--p);color:#fff;cursor:pointer}
+  button.sec{background:#fff;color:var(--s);border:2px solid var(--p)}
+  button:disabled{opacity:.5}
+  .fila{display:flex;gap:10px;margin:10px 0}
+  .fila>*{flex:1}
+  .msg{margin:10px 0;padding:12px;border-radius:10px;font-weight:600}
+  .msg.err{background:#FBE4E2;color:var(--err)}
+  .msg.ok{background:#DDF1E4;color:var(--ok)}
+  .oculto{display:none!important}
+  ul{list-style:none;padding:0;margin:10px 0}
+  li.it{background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+  li.it .nom{font-weight:700;font-size:16px}
+  li.it .sub{font-size:14px;color:#7a5a55}
+  li.it .falta{color:var(--ok);font-weight:700}
+  .qty{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .qty button{width:38px;padding:8px 0;font-size:20px}
+  .qty input{width:52px;text-align:center;padding:9px 2px;font-size:18px;border:2px solid var(--a);border-radius:10px}
+  #barra{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid var(--a);padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+  #barra span{font-weight:700}
+  #postImp{background:#FFF1CC;border-radius:12px;padding:12px;margin:10px 0}
+  #hoja{display:none}
+  .etq{position:relative;border:.2mm dashed #bbb;display:flex;gap:2mm;padding:1.5mm 2mm;overflow:hidden;align-items:flex-start;color:#3B2420;font-family:Arial,Helvetica,sans-serif}
+  .etq svg{flex:0 0 auto;width:var(--qr);height:var(--qr);margin-top:1mm}
+  .etq .tx{font-size:var(--ft);line-height:1.25}
+  .etq .tx b{display:block;margin-bottom:.6mm}
+  .etq .cod{position:absolute;left:2mm;right:1mm;bottom:.8mm;white-space:nowrap;color:#59403b}
+  @media print{
+    @page{size:A4;margin:8mm}
+    body{background:#fff}
+    body.imprimiendo header,body.imprimiendo main,body.imprimiendo #barra{display:none!important}
+    body.imprimiendo #hoja{display:block}
+    .pagina{display:grid;grid-template-columns:repeat(var(--cols),1fr);grid-auto-rows:var(--alto);height:281mm;break-after:page;page-break-after:always}
+    .pagina:last-child{break-after:auto;page-break-after:auto}
+  }
+</style>
+</head>
+<body>
+<header>Meraki · Etiquetas</header>
+<main>
+  <section id="pantallaPin" class="oculto">
+    <h2>PIN</h2>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN de Meraki">
+    <div class="fila"><button id="btnPin" type="button">Entrar</button></div>
+  </section>
+
+  <div id="msg" class="msg oculto"></div>
+
+  <section id="pantallaLista" class="oculto">
+    <div id="postImp" class="oculto">
+      <b>¿Salieron bien las etiquetas?</b>
+      <div class="fila">
+        <button id="btnRegistrar" type="button">Sí, registrar</button>
+        <button id="btnReimprimir" class="sec" type="button">Imprimir de nuevo</button>
+      </div>
+      <small>Registrar anota en el Sheet cuántas etiquetas se imprimieron de cada prenda, para saber después cuántas faltan.</small>
+    </div>
+
+    <input id="filtro" type="text" autocomplete="off" placeholder="Buscar prenda (ej: calza negro 4)">
+    <div class="fila">
+      <button id="btnFalta" type="button">Cargar lo que falta</button>
+      <button id="btnLimpiar" class="sec" type="button">Limpiar</button>
+    </div>
+    <label for="formato">Tamaño de las etiquetas</label>
+    <select id="formato">
+      <option value="3x8">Grandes: 3 × 8 (24 por hoja A4)</option>
+      <option value="4x10">Chicas: 4 × 10 (40 por hoja A4)</option>
+    </select>
+    <ul id="items"></ul>
+  </section>
+</main>
+
+<div id="barra" class="oculto"><span id="resumen">0 etiquetas</span><button id="btnImprimir" type="button">Imprimir</button></div>
+<div id="hoja"></div>
+
+<script src="config.js"></script>
+<script src="qr.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (_) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (_) {} }
+};
+let pin = LS.get('mk_pin', ''), items = [], qty = LS.get('mk_etq_qty', {}), ultimaImpresion = [];
+
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function msg(t, clase) { const m = $('msg'); m.textContent = t || ''; m.className = 'msg ' + (clase || 'err') + (t ? '' : ' oculto'); }
+
+async function llamar(datos) {
+  if (typeof API_URL === 'undefined' || !API_URL || API_URL.indexOf('PEGAR_AQUI') === 0) throw new Error('Falta configurar la URL del script (archivo config.js).');
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
+  try {
+    const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ pin }, datos)), signal: ctl.signal, redirect: 'follow' });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Error desconocido');
+    return j;
+  } catch (e) {
+    if (e.name === 'AbortError' || e instanceof TypeError) throw new Error('Sin conexión o el servidor no responde.');
+    throw e;
+  } finally { clearTimeout(t); }
+}
+
+/* ---------- carga ---------- */
+async function cargar() {
+  msg('');
+  if (!pin) { $('pantallaPin').classList.remove('oculto'); $('pantallaLista').classList.add('oculto'); return; }
+  msg('Cargando prendas…', 'ok');
+  try {
+    const j = await llamar({ accion: 'listar' });
+    items = j.items; LS.set('mk_pin', pin);
+    $('pantallaPin').classList.add('oculto'); $('pantallaLista').classList.remove('oculto'); $('barra').classList.remove('oculto');
+    msg(''); pintar();
+  } catch (e) {
+    if (/PIN/.test(e.message)) { pin = ''; LS.del('mk_pin'); $('pantallaPin').classList.remove('oculto'); }
+    msg(e.message);
+  }
+}
+$('btnPin').addEventListener('click', () => { pin = $('pin').value.trim(); cargar(); });
+
+/* ---------- lista ---------- */
+const faltan = (it) => Math.max(0, it.ingresadas - it.impresas);
+function guardarQty() { LS.set('mk_etq_qty', qty); }
+function total() { return items.reduce((a, it) => a + (qty[it.codigo] || 0), 0); }
+
+function pintar() {
+  const f = norm($('filtro').value).split(' ').filter(Boolean);
+  const ul = $('items'); ul.replaceChildren();
+  items.forEach((it) => {
+    const texto = norm([it.prenda, it.talle, it.color, it.codigo].join(' '));
+    if (f.length && !f.every((t) => texto.indexOf(t) >= 0)) return;
+    const li = document.createElement('li'); li.className = 'it';
+    const d = document.createElement('div');
+    const n = document.createElement('div'); n.className = 'nom';
+    n.textContent = it.prenda + (it.talle ? ' · ' + it.talle : '') + (it.color ? ' · ' + it.color : '');
+    const s = document.createElement('div'); s.className = 'sub';
+    const fa = faltan(it);
+    s.append(document.createTextNode('Ingresadas ' + it.ingresadas + ' · impresas ' + it.impresas + ' · '));
+    const sp = document.createElement('span'); sp.className = fa ? 'falta' : ''; sp.textContent = 'faltan ' + fa; s.append(sp);
+    d.append(n, s);
+    const q = document.createElement('div'); q.className = 'qty';
+    const menos = document.createElement('button'); menos.type = 'button'; menos.className = 'sec'; menos.textContent = '−';
+    const inp = document.createElement('input'); inp.type = 'number'; inp.min = 0; inp.max = 200; inp.inputMode = 'numeric'; inp.value = qty[it.codigo] || 0;
+    const mas = document.createElement('button'); mas.type = 'button'; mas.className = 'sec'; mas.textContent = '+';
+    const fijar = (v) => { v = Math.max(0, Math.min(200, Math.floor(Number(v)) || 0)); if (v) qty[it.codigo] = v; else delete qty[it.codigo]; inp.value = v; guardarQty(); resumen(); };
+    menos.addEventListener('click', () => fijar((qty[it.codigo] || 0) - 1));
+    mas.addEventListener('click', () => fijar((qty[it.codigo] || 0) + 1));
+    inp.addEventListener('change', () => fijar(inp.value));
+    q.append(menos, inp, mas);
+    li.append(d, q); ul.append(li);
+  });
+  resumen();
+}
+function resumen() { const n = total(); $('resumen').textContent = n + (n === 1 ? ' etiqueta' : ' etiquetas'); $('btnImprimir').disabled = !n; }
+
+$('filtro').addEventListener('input', pintar);
+$('btnFalta').addEventListener('click', () => { qty = {}; items.forEach((it) => { const f = faltan(it); if (f) qty[it.codigo] = Math.min(200, f); }); guardarQty(); pintar(); });
+$('btnLimpiar').addEventListener('click', () => { qty = {}; guardarQty(); pintar(); });
+
+/* ---------- impresión ---------- */
+function svgQR(texto) {
+  const m = qrMatriz(texto), n = m.length, q = 2;
+  let d = '';
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (!m[y][x]) continue;
+      let l = 1; while (x + l < n && m[y][x + l]) l++;
+      d += `M${x + q} ${y + q}h${l}v1h-${l}z`; x += l - 1;
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 2 * q} ${n + 2 * q}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+
+function imprimir() {
+  const lista = [], resumenImp = {};
+  items.forEach((it) => { const n = qty[it.codigo] || 0; if (n) { resumenImp[it.codigo] = n; for (let i = 0; i < n; i++) lista.push(it); } });
+  if (!lista.length) return;
+  const [cols, filas] = $('formato').value.split('x').map(Number);
+  const grande = cols === 3, anchoMm = 194 / cols, altoMm = 281 / filas;
+  const hoja = $('hoja'); hoja.replaceChildren();
+  hoja.style.setProperty('--cols', cols); hoja.style.setProperty('--alto', altoMm.toFixed(2) + 'mm');
+  hoja.style.setProperty('--qr', (grande ? 25 : 19) + 'mm'); hoja.style.setProperty('--ft', (grande ? 9 : 7) + 'pt');
+  const porHoja = cols * filas;
+  for (let i = 0; i < lista.length; i += porHoja) {
+    const pag = document.createElement('div'); pag.className = 'pagina';
+    lista.slice(i, i + porHoja).forEach((it) => {
+      const e = document.createElement('div'); e.className = 'etq';
+      e.innerHTML = svgQR(it.codigo);
+      const tx = document.createElement('div'); tx.className = 'tx';
+      const b = document.createElement('b'); b.textContent = it.prenda; tx.append(b);
+      if (it.talle) tx.append(document.createTextNode('Talle: ' + it.talle), document.createElement('br'));
+      if (it.color) tx.append(document.createTextNode('Color: ' + it.color));
+      const cod = document.createElement('div'); cod.className = 'cod'; cod.textContent = it.codigo;
+      const disp = anchoMm - 3;                                  // mm disponibles para el código
+      cod.style.fontSize = Math.max(3.2, Math.min(6, disp / (it.codigo.length * 0.52 * 0.3528))).toFixed(2) + 'pt';
+      e.append(tx, cod); pag.append(e);
+    });
+    hoja.append(pag);
+  }
+  ultimaImpresion = Object.keys(resumenImp).map((c) => ({ codigo: c, cantidad: resumenImp[c] }));
+  document.body.classList.add('imprimiendo');
+  window.addEventListener('afterprint', () => document.body.classList.remove('imprimiendo'), { once: true });
+  setTimeout(() => { window.print(); $('postImp').classList.remove('oculto'); window.scrollTo(0, 0); }, 50);
+}
+$('btnImprimir').addEventListener('click', imprimir);
+$('btnReimprimir').addEventListener('click', imprimir);
+
+$('btnRegistrar').addEventListener('click', async () => {
+  if (!ultimaImpresion.length) return;
+  $('btnRegistrar').disabled = true;
+  try {
+    await llamar({ accion: 'registrar_impresas', items: ultimaImpresion });
+    ultimaImpresion.forEach((x) => { const it = items.find((i) => i.codigo === x.codigo); if (it) it.impresas += x.cantidad; });
+    ultimaImpresion = []; qty = {}; guardarQty(); $('postImp').classList.add('oculto'); pintar(); msg('Registrado en el Sheet ✔', 'ok');
+  } catch (e) { msg('No se pudo registrar: ' + e.message); }
+  finally { $('btnRegistrar').disabled = false; }
+});
+
+cargar();
+</script>
+</body>
+</html>
