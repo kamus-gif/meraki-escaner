@@ -85,13 +85,14 @@
 
     <div class="fila">
       <button id="btnDeshacer" class="sec" type="button">Deshacer última</button>
-      <button id="btnManual" class="sec" type="button">Escribir código</button>
+      <button id="btnManual" class="sec" type="button">Buscar prenda</button>
     </div>
     <div id="bloqueManual" class="oculto" style="margin-top:10px">
       <div class="fila">
-        <input id="codigoManual" type="text" autocapitalize="none" autocomplete="off" placeholder="código de la etiqueta">
-        <button id="btnEnviarManual" type="button" style="flex:0 0 100px">Agregar</button>
+        <input id="codigoManual" type="text" autocapitalize="none" autocomplete="off" enterkeyhint="search" placeholder="nombre (ej: calza negro 4) o código">
+        <button id="btnEnviarManual" type="button" style="flex:0 0 100px">Buscar</button>
       </div>
+      <ul id="resultados"></ul>
     </div>
 
     <h2 style="margin-top:16px">Esta tanda</h2>
@@ -110,11 +111,9 @@
   </section>
 </main>
 
+<script src="config.js"></script>
 <script>
-/* ====== CONFIGURACIÓN ====== */
-// Pegá acá la URL de la aplicación web de Apps Script (termina en /exec).
-const API_URL = 'https://script.google.com/macros/s/AKfycbw8Evr-u-7EdiJYU5HUpofwz1z_jd9bY2dxZLwm_Ywt25tOZGOW4gkZ_Sov_HXhPDvLtQ/exec';
-/* =========================== */
+// La URL del Apps Script (API_URL) está en el archivo config.js
 
 const $ = (id) => document.getElementById(id);
 const LS = {
@@ -144,7 +143,7 @@ function beep(ok) {
 
 /* ---------- comunicación con Apps Script ---------- */
 async function llamar(datos) {
-  if (!API_URL || API_URL.indexOf('PEGAR_AQUI') === 0) throw new Error('Falta configurar la URL del script en esta página.');
+  if (typeof API_URL === 'undefined' || !API_URL || API_URL.indexOf('PEGAR_AQUI') === 0) throw new Error('Falta configurar la URL del script (archivo config.js).');
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
   try {
     const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ pin }, datos)), signal: ctl.signal, redirect: 'follow' });
@@ -236,6 +235,7 @@ async function ciclo() {
 }
 
 async function procesar(texto) {
+  if (ocupado) return;
   const codigo = String(texto || '').trim().toLowerCase();
   if (codigo === ultimoCodigo && Date.now() - ultimoTs < 2500) return;   // mismo QR, todavía enfocado
   ultimoCodigo = codigo; ultimoTs = Date.now();
@@ -280,10 +280,44 @@ async function quitar(id) {
 $('btnDeshacer').addEventListener('click', () => { const l = tanda.items[tanda.items.length - 1]; l ? quitar(l.id) : mostrarUltimo('', 'No hay nada para deshacer.'); });
 
 $('btnManual').addEventListener('click', () => { $('bloqueManual').classList.toggle('oculto'); $('codigoManual').focus(); });
-$('btnEnviarManual').addEventListener('click', async () => {
-  const v = $('codigoManual').value; if (!v.trim()) return;
-  ultimoCodigo = ''; await procesar(v); $('codigoManual').value = '';
+
+// Búsqueda manual: si lo escrito parece un código (tiene guiones y no tiene espacios) se agrega directo;
+// si no, se busca por nombre/talle/color y se muestra una lista para elegir.
+let busqId = 0, busqTimer = null;
+function pintarResultados(lista, q) {
+  const ul = $('resultados'); ul.replaceChildren();
+  if (!lista.length) { const li = document.createElement('li'); li.textContent = 'No encontré nada para "' + q + '".'; ul.append(li); return; }
+  lista.forEach(r => {
+    const li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('button');
+    s.textContent = `${r.prenda}${r.talle ? ' · ' + r.talle : ''}${r.color ? ' · ' + r.color : ''}${r.precio !== '' ? ' · ' + pesos(r.precio) : ''}`;
+    b.textContent = 'Agregar'; b.type = 'button'; b.addEventListener('click', () => agregarManual(r.codigo));
+    li.append(s, b); ul.append(li);
+  });
+}
+async function buscar(q) {
+  const id = ++busqId;
+  try {
+    const j = await llamar({ accion: 'buscar', q });
+    if (id === busqId) pintarResultados(j.resultados, q);
+  } catch (e) { if (id === busqId) { $('resultados').replaceChildren(); mostrarUltimo('err', '✖ No se pudo buscar', e.message); } }
+}
+async function agregarManual(codigo) {
+  ultimoCodigo = ''; await procesar(codigo);
+  $('codigoManual').value = ''; $('resultados').replaceChildren();
+}
+$('codigoManual').addEventListener('input', () => {
+  clearTimeout(busqTimer);
+  const q = $('codigoManual').value.trim();
+  if (q.length < 2) { busqId++; $('resultados').replaceChildren(); return; }
+  busqTimer = setTimeout(() => buscar(q), 450);
 });
+function enviarManual() {
+  clearTimeout(busqTimer);
+  const v = $('codigoManual').value.trim(); if (!v) return;
+  if (/^[a-z0-9]+(-[a-z0-9]+)+$/i.test(v)) agregarManual(v.toLowerCase()); else buscar(v);
+}
+$('btnEnviarManual').addEventListener('click', enviarManual);
+$('codigoManual').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enviarManual(); } });
 
 $('btnTerminar').addEventListener('click', () => {
   if (!tanda.items.length && !confirm('No escaneaste nada. ¿Terminar igual?')) return;
